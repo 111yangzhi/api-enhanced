@@ -128,35 +128,6 @@ async function checkVersion() {
   })
 }
 
-function parseCorsAllowOrigins(corsAllowOrigin) {
-  if (!corsAllowOrigin) {
-    return null
-  }
-
-  const origins = corsAllowOrigin
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean)
-
-  return origins.length > 0 ? origins : null
-}
-
-function getCorsAllowOrigin(allowOrigins, requestOrigin) {
-  if (!allowOrigins) {
-    return requestOrigin || '*'
-  }
-
-  if (allowOrigins.includes('*')) {
-    return '*'
-  }
-
-  if (requestOrigin && allowOrigins.includes(requestOrigin)) {
-    return requestOrigin
-  }
-
-  return null
-}
-
 function createConsoleSpinner(message = '启动中') {
   if (!process.stdout.isTTY) {
     return {
@@ -188,36 +159,12 @@ function createConsoleSpinner(message = '启动中') {
  */
 async function constructServer(moduleDefs) {
   const app = express()
-  const { CORS_ALLOW_ORIGIN } = process.env
-  const allowOrigins = parseCorsAllowOrigins(CORS_ALLOW_ORIGIN)
   app.set('trust proxy', true)
-
-  /**
-   * Serving static files
-   */
+  app.use(require('./util/origin-policy'))
   app.use(express.static(path.join(__dirname, 'public')))
-  /**
-   * CORS & Preflight request
-   */
   app.use((req, res, next) => {
-    if (req.path !== '/' && !req.path.includes('.')) {
-      const corsAllowOrigin = getCorsAllowOrigin(
-        allowOrigins,
-        req.headers.origin,
-      )
-      const shouldSetVaryHeader = corsAllowOrigin && corsAllowOrigin !== '*'
-      res.set({
-        'Access-Control-Allow-Credentials': true,
-        ...(corsAllowOrigin
-          ? { 'Access-Control-Allow-Origin': corsAllowOrigin }
-          : {}),
-        ...(shouldSetVaryHeader ? { Vary: 'Origin' } : {}),
-        'Access-Control-Allow-Headers': 'X-Requested-With,Content-Type',
-        'Access-Control-Allow-Methods': 'PUT,POST,GET,DELETE,OPTIONS',
-        'Content-Type': 'application/json; charset=utf-8',
-      })
-    }
-    req.method === 'OPTIONS' ? res.status(204).end() : next()
+    res.type('application/json')
+    next()
   })
 
   /**
@@ -263,7 +210,11 @@ async function constructServer(moduleDefs) {
   /**
    * Cache
    */
-  app.use(cache('2 minutes', (_, res) => res.statusCode === 200))
+  app.use(
+    cache('2 minutes', (_, res) => res.statusCode === 200, {
+      appendKey: (req) => req.headers.origin,
+    }),
+  )
 
   /**
    * Special Routers
