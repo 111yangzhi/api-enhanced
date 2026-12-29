@@ -20,7 +20,7 @@ function originPolicy(req, res, next) {
   res.set({
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Credentials': 'true',
-    'Access-Control-Allow-Headers': 'X-Requested-With,Content-Type',
+    'Access-Control-Allow-Headers': 'X-Requested-With,Content-Type,X-Annulet-Music',
     'Access-Control-Allow-Methods': 'PUT,POST,GET,DELETE,OPTIONS',
   })
   if (req.method === 'OPTIONS') return res.status(204).end()
