@@ -52,3 +52,31 @@ test('policy precedes static assets and cache', () => {
   assert.ok(guard > 0 && guard < src.indexOf('app.use(express.static'))
   assert.ok(guard < src.indexOf("cache('2 minutes'"))
 })
+
+test('music authorization precedes cache and never forwards credentials', async t => {
+  const src = fs.readFileSync(require.resolve('./server'), 'utf8')
+  const index = src.indexOf("app.use(require('./util/music-session'))")
+  assert.ok(index > src.indexOf("app.use(require('./util/origin-policy'))"))
+  assert.ok(index < src.indexOf('app.use(express.static'))
+  const check = require('./util/music-session')
+  const pass = 'a'.repeat(32)
+  const probeSession = async value => {
+    let result = 0
+    const req = { headers: { 'x-annulet-music': value }, originalUrl: '/private' }
+    const res = { status(code) { result = code; return res }, end() {} }
+    await check(req, res, () => { result = 200 })
+    assert.equal(req.headers['x-annulet-music'], undefined)
+    return result
+  }
+  assert.equal(await probeSession(''), 401)
+  const mock = t.mock.method(global, 'fetch', async (url, init) => {
+    assert.equal(url, 'https://annuletloveu.pages.dev/api/music')
+    assert.deepEqual(JSON.parse(init.body), { op: 'check', pass })
+    return Response.json({ ok: true })
+  })
+  assert.equal(await probeSession(pass), 200)
+  mock.mock.mockImplementation(async () => Response.json({}, { status: 401 }))
+  assert.equal(await probeSession(pass), 401)
+  mock.mock.mockImplementation(async () => { throw Error('offline') })
+  assert.equal(await probeSession(pass), 503)
+})

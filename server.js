@@ -161,6 +161,7 @@ async function constructServer(moduleDefs) {
   const app = express()
   app.set('trust proxy', true)
   app.use(require('./util/origin-policy'))
+  app.use(require('./util/music-session'))
   app.use(express.static(path.join(__dirname, 'public')))
   app.use((req, res, next) => {
     res.type('application/json')
