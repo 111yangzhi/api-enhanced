@@ -1,6 +1,8 @@
 // Only the temporary pass is sent to the issuer, never the music URL or cookies.
 module.exports = async function musicSession(req, res, next) {
-  const pass = req.headers['x-annulet-music']
+  const compat = req.headers['x-requested-with']
+  const pass = req.headers['x-annulet-music'] ?? (typeof compat === 'string' && compat.startsWith('AnnuletMusic ') ? compat.slice('AnnuletMusic '.length) : '')
+  delete req.headers['x-requested-with']
   delete req.headers['x-annulet-music']
   if (typeof pass !== 'string' || !/^[a-f0-9]{32}$/.test(pass)) {
     return res.status(401).end()

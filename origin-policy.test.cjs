@@ -60,12 +60,13 @@ test('music authorization precedes cache and never forwards credentials', async 
   assert.ok(index < src.indexOf('app.use(express.static'))
   const check = require('./util/music-session')
   const pass = 'a'.repeat(32)
-  const probeSession = async value => {
+  const probeSession = async (value, legacy = false) => {
     let result = 0
-    const req = { headers: { 'x-annulet-music': value }, originalUrl: '/private' }
+    const req = { headers: legacy ? { 'x-requested-with': 'AnnuletMusic '+value } : { 'x-annulet-music': value }, originalUrl: '/private' }
     const res = { status(code) { result = code; return res }, end() {} }
     await check(req, res, () => { result = 200 })
     assert.equal(req.headers['x-annulet-music'], undefined)
+    assert.equal(req.headers['x-requested-with'], undefined)
     return result
   }
   assert.equal(await probeSession(''), 401)
@@ -75,6 +76,7 @@ test('music authorization precedes cache and never forwards credentials', async 
     return Response.json({ ok: true })
   })
   assert.equal(await probeSession(pass), 200)
+  assert.equal(await probeSession(pass, true), 200)
   mock.mock.mockImplementation(async () => Response.json({}, { status: 401 }))
   assert.equal(await probeSession(pass), 401)
   mock.mock.mockImplementation(async () => { throw Error('offline') })
